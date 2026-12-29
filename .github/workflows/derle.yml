@@ -114,11 +114,18 @@ jobs:
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
           version: ${{ env.LLVM_VERSION }}
-      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          architecture: x64
+      # flutter-action burada kullanılmıyor: windows-2022 imajında `unzip` yok.
+      - name: Install flutter
+        run: |
+          $kok = "C:\hostedtoolcache\windows\flutter"
+          curl.exe -fsSL --retry 5 -o "$env:RUNNER_TEMP\flutter.zip" https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$env:FLUTTER_VERSION-stable.zip
+          if ((Get-FileHash "$env:RUNNER_TEMP\flutter.zip" -Algorithm SHA256).Hash -ne 'b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac') { throw 'flutter: SHA-256 mismatch' }
+          New-Item -ItemType Directory -Force $kok | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf "$env:RUNNER_TEMP\flutter.zip" -C $kok
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Rename-Item "$kok\flutter" "stable-$env:FLUTTER_VERSION-x64"
+          "$kok\stable-$env:FLUTTER_VERSION-x64\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          "FLUTTER_ROOT=$kok\stable-$env:FLUTTER_VERSION-x64" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: RustDesk flutter engine
         run: |
           flutter doctor -v
