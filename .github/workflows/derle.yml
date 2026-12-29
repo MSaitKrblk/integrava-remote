@@ -1,0 +1,212 @@
+name: Windows derlemesi
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["marka/**", "yamala.py", ".github/workflows/derle.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: derle
+  cancel-in-progress: true
+
+env:
+  # RustDesk 1.5.5. Sürüm yükseltirken aşağıdaki değerleri yeni sürümün
+  # .github/workflows/flutter-build.yml dosyasıyla karşılaştırın.
+  RUSTDESK_COMMIT: c8fcee54fa301850cbe22190e0c2dc38ba4f67bf
+  SURUM: "1.5.5"
+  RUST_VERSION: "1.75"
+  LLVM_VERSION: "15.0.6"
+  FLUTTER_VERSION: "3.24.5"
+  VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+
+jobs:
+  bridge:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: rustdesk/rustdesk
+          ref: ${{ env.RUSTDESK_COMMIT }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Install prerequisites
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake curl gcc git g++ libclang-dev libgtk-3-dev llvm-dev nasm ninja-build pkg-config wget
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: x86_64-unknown-linux-gnu
+          components: rustfmt
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: "3.22.3"
+      - name: Install bridge tools
+        run: |
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+          sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          cd flutter && flutter pub get --enforce-lockfile
+      - name: Generate bridge
+        run: |
+          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bridge
+          retention-days: 3
+          path: |
+            ./src/bridge_generated.rs
+            ./src/bridge_generated.io.rs
+            ./flutter/lib/generated_bridge.dart
+            ./flutter/lib/generated_bridge.freezed.dart
+
+  topmost:
+    runs-on: windows-2022
+    steps:
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+      - name: Build
+        run: |
+          git clone https://github.com/rustdesk-org/RustDeskTempTopMostWindow t
+          cd t
+          git checkout ecd8d6a139eee76845ea66423fb739af450fda90
+          msbuild WindowInjection/WindowInjection.vcxproj -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: topmost
+          retention-days: 3
+          path: t/WindowInjection/x64/Release/WindowInjection.dll
+          if-no-files-found: error
+
+  windows:
+    needs: [bridge, topmost]
+    runs-on: windows-2022
+    steps:
+      - name: RustDesk kaynağı
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: rustdesk/rustdesk
+          ref: ${{ env.RUSTDESK_COMMIT }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Integrava yamaları
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          path: integrava
+          persist-credentials: false
+      - name: Markayı uygula
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python integrava/yamala.py .
+          rm -rf integrava
+          tar --force-local --exclude=.git -czf "$RUNNER_TEMP/kaynak.tar.gz" .
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge
+          path: ./
+      - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
+        with:
+          version: ${{ env.LLVM_VERSION }}
+      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          architecture: x64
+      - name: RustDesk flutter engine
+        run: |
+          flutter doctor -v
+          flutter precache --windows
+          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'engine: SHA-256 mismatch' }
+          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
+          mv -Force windows-x64-release/* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+      - name: Patch flutter
+        shell: bash
+        run: |
+          kok=$(dirname "$(dirname "$(which flutter)")")
+          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff "$kok"
+          cd "$kok"
+          git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+      - name: Flutter packages
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: true
+      - name: vcpkg packages
+        shell: bash
+        env:
+          VCPKG_BINARY_SOURCES: clear
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
+        run: |
+          if ! "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
+            find "$VCPKG_ROOT/buildtrees" -name "*err.log" -size +0 -exec tail -n 40 {} +
+            exit 1
+          fi
+      - name: Build
+        run: |
+          python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          mv ./flutter/build/windows/x64/runner/Release ./paket
+          mv ./paket/rustdesk.exe ./paket/IntegravaDestek.exe
+
+          Invoke-WebRequest -Uri https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip -OutFile usbmmidd_v2.zip
+          if ((Get-FileHash usbmmidd_v2.zip -Algorithm SHA256).Hash -ne '629b51e9944762bae73948171c65d09a79595cf4c771a82ebc003fbba5b24f51') { throw 'usbmmidd_v2: SHA-256 mismatch' }
+          Expand-Archive usbmmidd_v2.zip -DestinationPath .
+          Remove-Item -Path usbmmidd_v2\Win32 -Recurse
+          Remove-Item -Path "usbmmidd_v2\deviceinstaller64.exe", "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat"
+          mv -Force .\usbmmidd_v2 ./paket
+
+          Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip -OutFile yazici.zip
+          Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip -OutFile adaptor.zip
+          if ((Get-FileHash yazici.zip -Algorithm SHA256).Hash -ne 'c4cf4d3b48c4d9079b243edc43bb1db03b076282bc259c9f49883e9db20fa8b5') { throw 'printer driver: SHA-256 mismatch' }
+          if ((Get-FileHash adaptor.zip -Algorithm SHA256).Hash -ne 'e90e5d52c8807b4c6293c78a52479338715e0bf396b1b34802777b8c452e6781') { throw 'printer adapter: SHA-256 mismatch' }
+          Expand-Archive yazici.zip -DestinationPath .
+          mkdir ./paket/drivers
+          mv -Force .\rustdesk_printer_driver_v4-1.4 ./paket/drivers/RustDeskPrinterDriver
+          Expand-Archive adaptor.zip -DestinationPath .
+          mv -Force .\printer_driver_adapter.dll ./paket
+          cp LICENCE ./paket/LICENCE.txt
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: topmost
+          path: ./paket
+      - name: Ad ve sürüm kontrolü
+        run: |
+          $s = (& ".\paket\IntegravaDestek.exe" --version | Out-String).Trim()
+          Write-Host "Surum: $s"
+          if ($s -ne $env:SURUM) { throw "beklenen $env:SURUM, gelen '$s'" }
+          (Get-Item .\paket\IntegravaDestek.exe).VersionInfo | Format-List ProductName, CompanyName, FileDescription, OriginalFilename
+      - name: Tek dosya exe
+        shell: bash
+        run: |
+          res=$(find ./flutter -name Runner.res | head -1)
+          if [ -n "$res" ]; then cp "$res" ./libs/portable/Runner.res; fi
+          sed -i '/dpiAware/d' res/manifest.xml
+          cd libs/portable
+          pip3 install -r requirements.txt
+          python3 ./generate.py -f ../../paket/ -o . -e ../../paket/IntegravaDestek.exe
+          cd ../..
+          mkdir -p cikti
+          mv ./target/release/rustdesk-portable-packer.exe ./cikti/IntegravaDestek.exe
+          mv "$RUNNER_TEMP/kaynak.tar.gz" "./cikti/IntegravaDestek-$SURUM-kaynak.tar.gz"
+          cd cikti && sha256sum * | tee SHA256.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: IntegravaDestek
+          path: cikti
+          if-no-files-found: error
