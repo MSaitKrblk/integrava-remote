@@ -1,0 +1,32 @@
+name: Sürüm yayını
+
+# v1.5.5-1 gibi bir etiket gönderilince son başarılı derlemeyi yayınlar.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  yayin:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Derlemeyi al ve yayınla
+        run: |
+          read -r id sha < <(gh run list -w derle.yml -s success -L 1 --json databaseId,headSha --jq '.[0]|"\(.databaseId) \(.headSha)"')
+          # Derlemeden sonra kaynak değiştiyse yayınlama.
+          git diff --exit-code --stat "$sha" HEAD -- marka yamala.py .github/workflows/derle.yml
+          gh run download "$id" -n IntegravaRemote -D cikti
+          cd cikti
+          sed -i '/SHA256.txt/d' SHA256.txt
+          sha256sum -c SHA256.txt
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "Integrava Remote ${GITHUB_REF_NAME#v} (test)" \
+            --notes "İmzasız test sürümü. RustDesk 1.5.5 tabanlıdır. Bu sürümün tam kaynak kodu ekteki tar.gz dosyasındadır." ./*
