@@ -4,9 +4,9 @@ name: Windows denemesi
 # iki makineyi Integrava sunucusu üzerinden birbirine bağlar.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [".github/workflows/test.yml"]
+  workflow_run:
+    workflows: ["Windows derlemesi"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -22,6 +22,7 @@ defaults:
 
 jobs:
   uzak:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -39,28 +40,29 @@ jobs:
           Write-Host "$ad $($b.Width)x$($b.Height)"
           '@ | Set-Content cek.ps1
           $run = gh run list -w derle.yml -s success -L 1 --json databaseId --jq '.[0].databaseId'
-          gh run download $run -n IntegravaDestek
-          Get-FileHash IntegravaDestek.exe | Format-List
-          foreach ($p in 21115, 21116, 21117) { "$p tcp: " + (Test-NetConnection rustdesk.integrava.com.tr -Port $p -WarningAction SilentlyContinue).TcpTestSucceeded }
+          gh run download $run -n IntegravaRemote
+          Get-FileHash IntegravaRemote.exe | Format-List
+          foreach ($p in 21115, 21116, 21117) { "$p tcp: " + (Test-NetConnection remote.integrava.com.tr -Port $p -WarningAction SilentlyContinue).TcpTestSucceeded }
       - name: Kurulumsuz aç
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          Start-Process .\IntegravaDestek.exe
+          Set-Culture tr-TR
+          Start-Process .\IntegravaRemote.exe
           Start-Sleep 12; ./cek.ps1 1-acilis
           Start-Sleep 25; ./cek.ps1 2-hazir
           Get-Process | Where-Object Name -match 'Integrava|rustdesk' | Format-Table Name, Id, MainWindowTitle, Path
           Get-Process | Where-Object Name -match 'Integrava' | Stop-Process -Force
       - name: Kur
         run: |
-          Start-Process .\IntegravaDestek.exe -ArgumentList '--silent-install'
+          Start-Process .\IntegravaRemote.exe -ArgumentList '--silent-install'
           Start-Sleep 50
           Get-Service | Where-Object Name -match 'Integrava|RustDesk' | Format-Table Name, Status, StartType
-          Get-ChildItem "C:\Program Files\IntegravaDestek" -Filter *.exe | Format-Table Name, Length
+          Get-ChildItem "C:\Program Files\IntegravaRemote" -Filter *.exe | Format-Table Name, Length
           Get-ChildItem "C:\Users\Public\Desktop", "$env:USERPROFILE\Desktop" | Format-Table Name
           ./cek.ps1 3-kurulu
       - name: Bağlantı bekle
         run: |
-          $exe = "C:\Program Files\IntegravaDestek\IntegravaDestek.exe"
+          $exe = "C:\Program Files\IntegravaRemote\IntegravaRemote.exe"
           $sifre = "Aa1" + [guid]::NewGuid().ToString("N").Substring(0, 13)
           (& $exe --password $sifre | Out-String).Trim()
           $id = (& $exe --get-id | Out-String).Trim()
@@ -78,14 +80,15 @@ jobs:
         if: always()
         run: |
           New-Item -ItemType Directory -Force s\log | Out-Null
-          Copy-Item "$env:APPDATA\IntegravaDestek\log" s\log\kullanici -Recurse -ErrorAction SilentlyContinue
-          Copy-Item "C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\IntegravaDestek\log" s\log\servis -Recurse -ErrorAction SilentlyContinue
+          Copy-Item "$env:APPDATA\IntegravaRemote\log" s\log\kullanici -Recurse -ErrorAction SilentlyContinue
+          Copy-Item "C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\IntegravaRemote\log" s\log\servis -Recurse -ErrorAction SilentlyContinue
           exit 0
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with: { name: uzak, path: "s", retention-days: 3 }
 
   destek:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -93,7 +96,7 @@ jobs:
         run: |
           mkdir s | Out-Null
           $run = gh run list -w derle.yml -s success -L 1 --json databaseId --jq '.[0].databaseId'
-          gh run download $run -n IntegravaDestek
+          gh run download $run -n IntegravaRemote
           foreach ($i in 1..60) {
             gh run download $env:GITHUB_RUN_ID -n bulusma 2>$null
             if (Test-Path id.txt) { break }
@@ -113,12 +116,12 @@ jobs:
           '@ | Set-Content cek.ps1
           (New-Object -ComObject Shell.Application).MinimizeAll()
           $k = Get-Content id.txt
-          Start-Process .\IntegravaDestek.exe -ArgumentList '--connect', $k[0], '--password', $k[1]
+          Start-Process .\IntegravaRemote.exe -ArgumentList '--connect', $k[0], '--password', $k[1]
           foreach ($i in 1..5) { Start-Sleep 20; ./cek.ps1 "5-destek-$i" }
       - name: Loglar
         if: always()
         run: |
-          Copy-Item "$env:APPDATA\IntegravaDestek\log" s\log -Recurse -ErrorAction SilentlyContinue
+          Copy-Item "$env:APPDATA\IntegravaRemote\log" s\log -Recurse -ErrorAction SilentlyContinue
           exit 0
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

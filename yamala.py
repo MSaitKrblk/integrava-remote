@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RustDesk 1.5.5 kaynak kodunu IntegravaDestek olarak markalar.
+"""RustDesk 1.5.5 kaynak kodunu Integrava Remote olarak markalar.
 
 Kullanım: python yamala.py <rustdesk-klasörü>
 Aranan metin beklenen sayıda bulunmazsa hata verir; sürüm yükseltirken
@@ -9,11 +9,12 @@ import pathlib
 import shutil
 import sys
 
-AD = "IntegravaDestek"
+AD = "IntegravaRemote"
+GORUNEN = "Integrava Remote"
 FIRMA = "Integrava"
-SUNUCU = "rustdesk.integrava.com.tr"
+SUNUCU = "remote.integrava.com.tr"
 ANAHTAR = "l5jC85ur3jLtlwXS+3WqoWxKlVTUYmbTvCrYTGmafpk="
-KAYNAK = "https://github.com/MSaitKrblk/integrava-destek"
+KAYNAK = "https://remote.integrava.com.tr/kaynak"
 
 kok = pathlib.Path(sys.argv[1]).resolve()
 marka = pathlib.Path(__file__).resolve().parent / "marka"
@@ -47,7 +48,7 @@ degistir(CFG, "pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>
 # Pencere başlığı ve Hakkında sayfası. RustDesk'in telif satırı yerinde kalır.
 degistir("flutter/lib/desktop/widgets/tabbar_widget.dart",
          'child: const Text(\n                              "RustDesk",\n                              style: TextStyle(fontSize: 13),',
-         'child: const Text(\n                              "Integrava Destek",\n                              style: TextStyle(fontSize: 13),')
+         'child: const Text(\n                              "Integrava Remote",\n                              style: TextStyle(fontSize: 13),')
 HAK = "flutter/lib/desktop/pages/desktop_setting_page.dart"
 degistir(HAK,
          "              InkWell(\n                  onTap: () {\n                    launchUrlString('https://rustdesk.com');\n                  },\n"
@@ -57,15 +58,47 @@ degistir(HAK,
          "                  },\n                  child: Text(\n"
          "                    'RustDesk tabanlıdır (AGPL-3.0). Kaynak kodu',")
 
+# Dolandırıcılık uyarısı: kendi ID ve şifresinin hemen üstünde, sürekli görünür.
+degistir("flutter/lib/desktop/pages/desktop_home_page.dart",
+         """          if (!isOutgoingOnly)
+            Text(
+              translate("desk_tip"),
+              overflow: TextOverflow.clip,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+""",
+         """          if (!isOutgoingOnly)
+            Text(
+              translate("desk_tip"),
+              overflow: TextOverflow.clip,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          if (!isOutgoingOnly)
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1CC),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                localeName.toLowerCase().startsWith('tr')
+                    ? 'Sizi arayan tanımadığınız kişilere, banka veya polis olduğunu söyleseler bile, ID ve şifrenizi vermeyin.'
+                    : 'Never give your ID and password to a caller you do not know, even if they claim to be a bank or the police.',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF5C4308)),
+              ),
+            ),
+""")
+
 # Windows dosya özellikleri.
 RC = "flutter/windows/runner/Runner.rc"
 degistir(RC, '"CompanyName", "Purslane Tech Pte. Ltd."', f'"CompanyName", "{FIRMA}"')
-degistir(RC, '"FileDescription", "RustDesk Remote Desktop"', '"FileDescription", "Integrava Destek"')
+degistir(RC, '"FileDescription", "RustDesk Remote Desktop"', '"FileDescription", "Integrava Remote"')
 degistir(RC, '"OriginalFilename", "rustdesk.exe"', f'"OriginalFilename", "{AD}.exe"')
-degistir(RC, '"ProductName", "RustDesk"', '"ProductName", "Integrava Destek"')
+degistir(RC, '"ProductName", "RustDesk"', '"ProductName", "Integrava Remote"')
 for toml in ("Cargo.toml", "libs/portable/Cargo.toml"):
-    degistir(toml, 'ProductName = "RustDesk"', 'ProductName = "Integrava Destek"')
-    degistir(toml, 'FileDescription = "RustDesk Remote Desktop"', 'FileDescription = "Integrava Destek"')
+    degistir(toml, 'ProductName = "RustDesk"', 'ProductName = "Integrava Remote"')
+    degistir(toml, 'FileDescription = "RustDesk Remote Desktop"', 'FileDescription = "Integrava Remote"')
     degistir(toml, 'OriginalFilename = "rustdesk.exe"', f'OriginalFilename = "{AD}.exe"')
 
 # Simge ve logolar.

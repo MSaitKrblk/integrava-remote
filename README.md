@@ -1,7 +1,7 @@
-# Integrava Destek
+# Integrava Remote
 
-[RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5 tabanlı uzaktan destek programı.
-Integrava adını ve logosunu taşır, `rustdesk.integrava.com.tr` sunucusuna hazır ayarlı gelir.
+[RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5 tabanlı uzak masaüstü programı.
+Integrava adını ve logosunu taşır, `remote.integrava.com.tr` sunucusuna hazır ayarlı gelir.
 
 RustDesk ile bağlantılı değildir ve RustDesk tarafından desteklenmez. "RustDesk" adı ve özgün kodun telif hakkı Purslane Tech Pte. Ltd. şirketine aittir.
 
@@ -11,7 +11,7 @@ RustDesk ile bağlantılı değildir ve RustDesk tarafından desteklenmez. "Rust
 - `marka/`: simge ve logolar
 - `.github/workflows/derle.yml`: Windows derlemesi (Actions, "Windows derlemesi", "Run workflow")
 
-Derleme, `IntegravaDestek.exe` ile birlikte o dosyanın üretildiği tam kaynak kodunu da verir.
+Derleme, `IntegravaRemote.exe` ile birlikte o dosyanın üretildiği tam kaynak kodunu da verir.
 
 ## Kendiniz derlemek için
 

@@ -169,7 +169,7 @@ jobs:
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           mv ./flutter/build/windows/x64/runner/Release ./paket
-          mv ./paket/rustdesk.exe ./paket/IntegravaDestek.exe
+          mv ./paket/rustdesk.exe ./paket/IntegravaRemote.exe
 
           Invoke-WebRequest -Uri https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip -OutFile usbmmidd_v2.zip
           if ((Get-FileHash usbmmidd_v2.zip -Algorithm SHA256).Hash -ne '629b51e9944762bae73948171c65d09a79595cf4c771a82ebc003fbba5b24f51') { throw 'usbmmidd_v2: SHA-256 mismatch' }
@@ -194,10 +194,10 @@ jobs:
           path: ./paket
       - name: Ad ve sürüm kontrolü
         run: |
-          $s = (& ".\paket\IntegravaDestek.exe" --version | Out-String).Trim()
+          $s = (& ".\paket\IntegravaRemote.exe" --version | Out-String).Trim()
           Write-Host "Surum: $s"
           if ($s -ne $env:SURUM) { throw "beklenen $env:SURUM, gelen '$s'" }
-          (Get-Item .\paket\IntegravaDestek.exe).VersionInfo | Format-List ProductName, CompanyName, FileDescription, OriginalFilename
+          (Get-Item .\paket\IntegravaRemote.exe).VersionInfo | Format-List ProductName, CompanyName, FileDescription, OriginalFilename
       - name: Tek dosya exe
         shell: bash
         run: |
@@ -206,14 +206,14 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           cd libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../paket/ -o . -e ../../paket/IntegravaDestek.exe
+          python3 ./generate.py -f ../../paket/ -o . -e ../../paket/IntegravaRemote.exe
           cd ../..
           mkdir -p cikti
-          mv ./target/release/rustdesk-portable-packer.exe ./cikti/IntegravaDestek.exe
-          mv "$RUNNER_TEMP/kaynak.tar.gz" "./cikti/IntegravaDestek-$SURUM-kaynak.tar.gz"
+          mv ./target/release/rustdesk-portable-packer.exe ./cikti/IntegravaRemote.exe
+          mv "$RUNNER_TEMP/kaynak.tar.gz" "./cikti/IntegravaRemote-$SURUM-kaynak.tar.gz"
           cd cikti && sha256sum * | tee SHA256.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: IntegravaDestek
+          name: IntegravaRemote
           path: cikti
           if-no-files-found: error
