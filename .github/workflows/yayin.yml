@@ -1,9 +1,10 @@
 name: Sürüm yayını
 
-# v1.5.5-1 gibi bir etiket gönderilince son başarılı derlemeyi yayınlar.
+# SURUM dosyası değişince son başarılı derlemeyi o sürümle yayınlar.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["SURUM"]
 
 permissions:
   contents: write
@@ -28,5 +29,6 @@ jobs:
           cd cikti
           sed -i '/SHA256.txt/d' SHA256.txt
           sha256sum -c SHA256.txt
-          gh release create "$GITHUB_REF_NAME" --prerelease --title "Integrava Remote ${GITHUB_REF_NAME#v} (test)" \
+          surum=$(cat ../SURUM)
+          gh release create "v$surum" --target "$GITHUB_SHA" --prerelease --title "Integrava Remote $surum (test)" \
             --notes "İmzasız test sürümü. RustDesk 1.5.5 tabanlıdır. Bu sürümün tam kaynak kodu ekteki tar.gz dosyasındadır." ./*
