@@ -1,0 +1,12 @@
+# RustDesk istemcisinin kendi hbb_common kütüphanesiyle konuşur; böylece sunucu,
+# istemcinin gerçekten kullandığı şifreleme koduna karşı sınanır.
+# Önce: ln -s <rustdesk-klasörü> sunucu/deneme/rustdesk
+[package]
+name = "deneme"
+version = "0.0.0"
+edition = "2021"
+
+[dependencies]
+hbb_common = { path = "rustdesk/libs/hbb_common" }
+
+[workspace]

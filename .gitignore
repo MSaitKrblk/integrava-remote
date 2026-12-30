@@ -1,0 +1,5 @@
+bin/
+obj/
+veri/
+*.db
+__pycache__/
