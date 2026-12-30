@@ -25,7 +25,9 @@ const YON_ISTEMCI: u8 = 1;
 const YON_SUNUCU: u8 = 2;
 
 // İstemci bu cümleleri olduğu gibi gösterir.
-pub const GIRIS_GEREKLI: &str = "Bağlanmak için üye girişi yapın.";
+// Yeni uygulama girişi baştan ister; bu cümleyi çoğunlukla giriş penceresi olmayan eski sürüm görür.
+pub const GIRIS_GEREKLI: &str =
+    "Bağlanmak için üye girişi yapın. Giriş penceresi açılmıyorsa uygulamayı güncelleyin: remote.integrava.com.tr";
 pub const GIRIS_GECERSIZ: &str = "Üye girişinizin süresi dolmuş. Yeniden giriş yapın.";
 const ULASILAMADI: &str = "Üyelik şu anda doğrulanamıyor. Birazdan yeniden deneyin.";
 
