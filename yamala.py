@@ -69,7 +69,7 @@ degistir("src/common.rs",
 
 # Bağlanmadan önce üye girişi. Asıl denetim sunucuda; burası yalnızca giriş penceresini açar.
 GIRIS = "flutter/lib/common/widgets/login.dart"
-TR = "localeName.toLowerCase().startsWith('tr')"
+TR = "turkce"
 degistir(GIRIS, "Future<bool?>? _activeLoginDialog;", """Future<bool?>? _activeLoginDialog;
 
 /// Geçerli bir üye girişi varsa veya şimdi yapılırsa true döner.
@@ -113,7 +113,7 @@ Widget _uyelikBaglantilari() {
     ]),
   ]);
 }""".replace("@TR@", TR).replace("@HESAP@", HESAP))
-degistir(GIRIS, "import './dialog.dart';", "import '../../utils/http_service.dart' as http;\nimport './dialog.dart';")
+degistir(GIRIS, "import './dialog.dart';", "import 'package:flutter_hbb/desktop/integrava.dart' show turkce;\nimport '../../utils/http_service.dart' as http;\nimport './dialog.dart';")
 degistir(GIRIS, "title: translate(DialogTextField.kUsernameTitle),", f"title: {TR} ? 'E-posta' : 'Email',")
 degistir(GIRIS, "translate('Username missed')", f"{TR} ? 'E-posta adresinizi yazın' : 'Enter your email'")
 degistir(GIRIS, "              userFocusNode: userFocusNode,\n            ),\n          thirdAuthWidget(),",
@@ -137,38 +137,6 @@ degistir(HAK,
          f"                    launchUrlString('{KAYNAK}');\n"
          "                  },\n                  child: Text(\n"
          "                    'RustDesk tabanlıdır (AGPL-3.0). Kaynak kodu',")
-
-# Dolandırıcılık uyarısı: kendi ID ve şifresinin hemen üstünde, sürekli görünür.
-degistir("flutter/lib/desktop/pages/desktop_home_page.dart",
-         """          if (!isOutgoingOnly)
-            Text(
-              translate("desk_tip"),
-              overflow: TextOverflow.clip,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-""",
-         """          if (!isOutgoingOnly)
-            Text(
-              translate("desk_tip"),
-              overflow: TextOverflow.clip,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          if (!isOutgoingOnly)
-            Container(
-              margin: const EdgeInsets.only(top: 10),
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1CC),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                localeName.toLowerCase().startsWith('tr')
-                    ? 'Sizi arayan tanımadığınız kişilere, banka veya polis olduğunu söyleseler bile, ID ve şifrenizi vermeyin.'
-                    : 'Never give your ID and password to a caller you do not know, even if they claim to be a bank or the police.',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF5C4308)),
-              ),
-            ),
-""")
 
 # Windows dosya özellikleri.
 RC = "flutter/windows/runner/Runner.rc"
@@ -197,17 +165,10 @@ for kaynak, hedefler in {
 }.items():
     for h in hedefler:
         shutil.copyfile(marka / kaynak, kok / h)
-# "Powered by RustDesk" logonun üstünden pencerenin sağ altına, durum satırına taşınır.
-degistir("flutter/lib/desktop/pages/desktop_home_page.dart",
-         "      if (bind.isCustomClient())\n        Align(\n          alignment: Alignment.center,\n"
-         "          child: loadPowered(context),\n        ),\n", "")
-# Buradaki "kendi sunucunu kur" bağlantısı kendi sunucumuzda zaten hiç görünmüyordu.
-degistir("flutter/lib/desktop/pages/connection_page.dart",
-         "            if (!isIncomingOnly) setupServerWidget(),\n",
-         "            if (!isIncomingOnly) const Spacer(),\n"
-         "            if (!isIncomingOnly) loadPowered(context).marginOnly(right: em),\n")
-degistir("flutter/lib/desktop/pages/connection_page.dart",
-         "    setupServerWidget() => Flexible(", "    // ignore: unused_element\n    setupServerWidget() => Flexible(")
+# Görünüm: OmniFlow'un tema sistemi. "Powered by RustDesk" pencerenin sağ altında.
+sys.path.insert(0, str(marka / "arayuz"))
+from arayuz import uygula  # noqa: E402
+uygula(kok, degistir)
 degistir("flutter/lib/common.dart", "  ).marginOnly(top: 6);\n}\n\nconst _kDefaultLogoAsset", "  );\n}\n\nconst _kDefaultLogoAsset")
 degistir("flutter/lib/common.dart", "?.copyWith(fontSize: 9, decoration", "?.copyWith(fontSize: 11, decoration")
 degistir("src/lang/tr.rs", '"RustDesk tarafından desteklenmektedir"', '"RustDesk ile geliştirildi"')
