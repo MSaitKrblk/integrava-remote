@@ -197,4 +197,19 @@ for kaynak, hedefler in {
 }.items():
     for h in hedefler:
         shutil.copyfile(marka / kaynak, kok / h)
+# "Powered by RustDesk" logonun üstünden pencerenin sağ altına, durum satırına taşınır.
+degistir("flutter/lib/desktop/pages/desktop_home_page.dart",
+         "      if (bind.isCustomClient())\n        Align(\n          alignment: Alignment.center,\n"
+         "          child: loadPowered(context),\n        ),\n", "")
+# Buradaki "kendi sunucunu kur" bağlantısı kendi sunucumuzda zaten hiç görünmüyordu.
+degistir("flutter/lib/desktop/pages/connection_page.dart",
+         "            if (!isIncomingOnly) setupServerWidget(),\n",
+         "            if (!isIncomingOnly) const Spacer(),\n"
+         "            if (!isIncomingOnly) loadPowered(context).marginOnly(right: em),\n")
+degistir("flutter/lib/desktop/pages/connection_page.dart",
+         "    setupServerWidget() => Flexible(", "    // ignore: unused_element\n    setupServerWidget() => Flexible(")
+degistir("flutter/lib/common.dart", "  ).marginOnly(top: 6);\n}\n\nconst _kDefaultLogoAsset", "  );\n}\n\nconst _kDefaultLogoAsset")
+degistir("flutter/lib/common.dart", "?.copyWith(fontSize: 9, decoration", "?.copyWith(fontSize: 11, decoration")
+degistir("src/lang/tr.rs", '"RustDesk tarafından desteklenmektedir"', '"RustDesk ile geliştirildi"')
+
 print("Marka uygulandı.")
