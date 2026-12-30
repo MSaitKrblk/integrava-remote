@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Derlemeyi al ve yayınla
         run: |
-          read -r id sha < <(gh run list -w derle.yml -s success -L 1 --json databaseId,headSha --jq '.[0]|"\(.databaseId) \(.headSha)"')
+          read -r id sha < <(gh run list -w derle.yml -b main -s success -L 1 --json databaseId,headSha --jq '.[0]|"\(.databaseId) \(.headSha)"')
           # Derlemeden sonra kaynak değiştiyse yayınlama.
           git diff --exit-code --stat "$sha" HEAD -- marka yamala.py .github/workflows/derle.yml
           gh run download "$id" -n IntegravaRemote -D cikti

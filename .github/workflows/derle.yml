@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: derle
+  group: derle-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -22,31 +22,49 @@ env:
   LLVM_VERSION: "15.0.6"
   FLUTTER_VERSION: "3.24.5"
   VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+  # Dallarda deneme derlemesi: son eniyileme kapalı, daha az sıkıştırma. Yayınlanan sürüm yalnızca main'den, tam derlenir.
+  CARGO_PROFILE_RELEASE_LTO: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.ref == 'refs/heads/main' && '1' || '16' }}
 
 jobs:
   bridge:
     runs-on: ubuntu-22.04
     steps:
+      # Yalnızca RustDesk sürümü değişince yeniden üretilir.
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        id: onbellek
+        with:
+          key: bridge-${{ env.RUSTDESK_COMMIT }}-1
+          path: |
+            ./src/bridge_generated.rs
+            ./src/bridge_generated.io.rs
+            ./flutter/lib/generated_bridge.dart
+            ./flutter/lib/generated_bridge.freezed.dart
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        if: steps.onbellek.outputs.cache-hit != 'true'
         with:
           repository: rustdesk/rustdesk
           ref: ${{ env.RUSTDESK_COMMIT }}
           submodules: recursive
           persist-credentials: false
       - name: Install prerequisites
+        if: steps.onbellek.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -y
           sudo apt-get install -y clang cmake curl gcc git g++ libclang-dev libgtk-3-dev llvm-dev nasm ninja-build pkg-config wget
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        if: steps.onbellek.outputs.cache-hit != 'true'
         with:
           toolchain: ${{ env.RUST_VERSION }}
           targets: x86_64-unknown-linux-gnu
           components: rustfmt
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: steps.onbellek.outputs.cache-hit != 'true'
         with:
           channel: stable
           flutter-version: "3.22.3"
       - name: Install bridge tools
+        if: steps.onbellek.outputs.cache-hit != 'true'
         run: |
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
@@ -54,6 +72,7 @@ jobs:
           git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
           cd flutter && flutter pub get --enforce-lockfile
       - name: Generate bridge
+        if: steps.onbellek.outputs.cache-hit != 'true'
         run: |
           ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -69,8 +88,15 @@ jobs:
   topmost:
     runs-on: windows-2022
     steps:
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        id: onbellek
+        with:
+          key: topmost-ecd8d6a139eee76845ea66423fb739af450fda90-1
+          path: t/WindowInjection/x64/Release/WindowInjection.dll
       - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+        if: steps.onbellek.outputs.cache-hit != 'true'
       - name: Build
+        if: steps.onbellek.outputs.cache-hit != 'true'
         run: |
           git clone https://github.com/rustdesk-org/RustDeskTempTopMostWindow t
           cd t
@@ -154,7 +180,13 @@ jobs:
           vcpkgDirectory: C:\vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: true
+      - uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        id: vcpkg
+        with:
+          key: vcpkg-${{ env.RUSTDESK_COMMIT }}-${{ env.VCPKG_COMMIT_ID }}-1
+          path: C:\vcpkg\installed
       - name: vcpkg packages
+        if: steps.vcpkg.outputs.cache-hit != 'true'
         shell: bash
         env:
           VCPKG_BINARY_SOURCES: clear
@@ -164,6 +196,15 @@ jobs:
             find "$VCPKG_ROOT/buildtrees" -name "*err.log" -size +0 -exec tail -n 40 {} +
             exit 1
           fi
+      # Sonraki adım hata verse de saklansın.
+      - uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: steps.vcpkg.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.vcpkg.outputs.cache-primary-key }}
+          path: C:\vcpkg\installed
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
       - name: Build
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
@@ -206,7 +247,8 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           cd libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../paket/ -o . -e ../../paket/IntegravaRemote.exe
+          duzey=11; [ "$GITHUB_REF" = refs/heads/main ] || duzey=5
+          python3 ./generate.py -l $duzey -f ../../paket/ -o . -e ../../paket/IntegravaRemote.exe
           cd ../..
           mkdir -p cikti
           mv ./target/release/rustdesk-portable-packer.exe ./cikti/IntegravaRemote.exe
