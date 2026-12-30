@@ -286,6 +286,11 @@ def uygula(kok, degistir):
 
 """)
     degistir(ANA, "import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';\n", "")
+    # Durum satırı kenar çubuğunda, ana sayfadan önce kurulur: aynı değişkeni önce o kaydeder.
+    degistir(ANA, "  var svcStopped = false.obs;", "  final svcStopped = servisDurdu();")
+    degistir(ANA, "    Get.put<RxBool>(svcStopped, tag: 'stop-service');\n", "")
+    degistir(ANA, "    Get.delete<RxBool>(tag: 'stop-service');\n", "")
+    degistir(CERCEVE, "    RemoteCountState.init();\n", "    servisDurdu();\n    RemoteCountState.init();\n")
     degistir(ANA, "  final _leftPaneScrollController = ScrollController();\n\n", "")
     degistir(ANA, "  final RxBool _editHover = false.obs;\n", "")
     degistir(ANA, "import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';\n", "")

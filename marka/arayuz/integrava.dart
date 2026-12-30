@@ -40,6 +40,10 @@ class Renk {
 bool get turkce => translate('Settings') == 'Ayarlar';
 String yazi(String tr, String en) => turkce ? tr : en;
 
+RxBool servisDurdu() => Get.isRegistered<RxBool>(tag: 'stop-service')
+    ? Get.find<RxBool>(tag: 'stop-service')
+    : Get.put<RxBool>(false.obs, tag: 'stop-service');
+
 bool _koyu(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 Color ikincil(BuildContext c) => _koyu(c) ? Renk.inkText : Renk.textSecondary;
 Color soluk(BuildContext c) => _koyu(c) ? Renk.inkText : Renk.textMuted;
