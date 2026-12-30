@@ -146,10 +146,8 @@ def uygula(kok, degistir):
           else ...[bu, const SizedBox(height: 16), baglan],
           const SizedBox(height: 20),
           Expanded(child: PeerTabPage()),
-          Align(
-              alignment: Alignment.centerRight, child: loadPowered(context)),
         ],
-      ).paddingOnly(left: 32, right: 32, top: 14, bottom: 12);
+      ).paddingOnly(left: 32, right: 32, top: 14, bottom: 4);
       final enAz = yan ? 600.0 : 840.0;
       return SingleChildScrollView(
           child: SizedBox(height: max(c.maxHeight, enAz), child: sayfa));

@@ -9,6 +9,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class Renk {
   static const ink = Color(0xFF0E1B2C);
@@ -176,10 +177,55 @@ class KenarCubugu extends StatelessWidget {
                 '${yazi('Sürüm', 'Version')} ${v.data ?? ''}',
                 style: const TextStyle(fontSize: 12, color: Renk.inkText),
               ),
-            ).marginOnly(left: 20, bottom: 18),
+            ).marginOnly(left: 20),
+            const _Kunye().marginOnly(left: 20, right: 16, top: 6, bottom: 18),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Tek cümle, iki bağlantı. RustDesk'in adı kalmalı: uygulama onun üzerine kurulu.
+class _Kunye extends StatelessWidget {
+  const _Kunye({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    baglanti(String ad, String adres) => WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: InkWell(
+            onTap: () => launchUrl(Uri.parse(adres)),
+            child: Text(ad,
+                style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: Colors.white,
+                    decoration: TextDecoration.underline,
+                    decorationColor: Renk.inkText)),
+          ),
+        );
+    final site = baglanti('integrava.com.tr', 'https://integrava.com.tr');
+    final taban = baglanti('RustDesk', 'https://rustdesk.com');
+    return Text.rich(
+      TextSpan(
+        children: turkce
+            ? [
+                site,
+                const TextSpan(text: ' tarafından '),
+                taban,
+                const TextSpan(text: ' ile geliştirildi.'),
+              ]
+            : [
+                const TextSpan(text: 'Made by '),
+                site,
+                const TextSpan(text: ', powered by '),
+                taban,
+                const TextSpan(text: '.'),
+              ],
+      ),
+      style: const TextStyle(fontSize: 12, height: 1.5, color: Renk.inkText),
     );
   }
 }

@@ -165,7 +165,7 @@ for kaynak, hedefler in {
 }.items():
     for h in hedefler:
         shutil.copyfile(marka / kaynak, kok / h)
-# Görünüm: OmniFlow'un tema sistemi. "Powered by RustDesk" pencerenin sağ altında.
+# Görünüm: OmniFlow'un tema sistemi. Künye (integrava.com.tr ve RustDesk) kenar çubuğunun altında.
 sys.path.insert(0, str(marka / "arayuz"))
 from arayuz import uygula  # noqa: E402
 uygula(kok, degistir)
