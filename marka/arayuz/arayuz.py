@@ -361,6 +361,8 @@ def uygula(kok, degistir):
     degistir(CM, "color: str2color(client.name),", "color: MyTheme.accent,")
 
     # --- Ayarlar sayfası ---
+    # Koyu temada da okunan vurgu rengi.
+    degistir(AYAR, "selected ? _accentColor : null", "selected ? Theme.of(context).colorScheme.primary : null", 3)
     degistir(AYAR, "const double _kTitleFontSize = 20;", "const double _kTitleFontSize = 16;")
     degistir(AYAR, "const double _kContentFontSize = 15;", "const double _kContentFontSize = 14;")
     degistir(AYAR, "        color: _accentColor,\n        fontSize: _kTitleFontSize,\n        fontWeight: FontWeight.w400,",
