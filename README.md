@@ -33,6 +33,6 @@ Ana dala gönderilen değişiklik kendiliğinden yayına çıkar:
 1. `derle.yml` Windows sürümünü derler (`marka/`, `yamala.py` veya kendisi değişince).
 2. `test.yml` uygulamayı iki Windows makinesinde açar, kurar ve birbirine bağlar. Pencere açılmazsa, arayüzde hata kutusu varsa veya karşı ekran gelmezse durur.
 3. `yayin.yml` denemeden geçen derlemeyi sıradaki numarayla (`1.5.5-3` gibi) yayınlar.
-4. remote.integrava.com.tr sunucusu 5 dakikada bir son sürüme bakar, özetleri tutan dosyaları alır.
+4. Aynı iş remote.integrava.com.tr'ye haber verir. Site dosyaları indirir, özetleri tutarsa yayına alır. Site kendi kendine yoklama yapmaz.
 
 `site/` değişince yalnızca indirme sayfası yenilenir. Yayına çıkmaması gereken işler ayrı dalda yapılır.

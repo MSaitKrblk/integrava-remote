@@ -1,7 +1,7 @@
 name: Yayın
 
 # Ana daldaki derleme Windows denemesinden geçince kendiliğinden yayınlanır.
-# İndirme sayfası (remote.integrava.com.tr) birkaç dakika içinde son sürüme geçer.
+# İndirme sayfası (remote.integrava.com.tr) çağrılınca son sürüme geçer.
 # site/ değişince yalnızca sayfa yenilenir. Elle çalıştırmak da sayfayı yeniler.
 on:
   workflow_run:
@@ -69,3 +69,14 @@ jobs:
           gh release upload "$etiket" cikti/index.html cikti/IntegravaRemote-kaynak.tar.gz --clobber
           gh release upload "$etiket" cikti/SHA256.txt --clobber
           gh release edit "$etiket" --prerelease=false --latest
+      - name: Siteye haber ver
+        if: github.event_name != 'workflow_run' || steps.al.outputs.surum != ''
+        run: |
+          # Site aynı özeti yayınlayana kadar bekler. Geçmezse iş kırmızı biter, GitHub e-posta atar.
+          for i in $(seq 20); do
+            curl -sS --max-time 20 -o /dev/null -w 'çağrı: %{http_code}\n' https://remote.integrava.com.tr/guncelle || true
+            sleep 15
+            if curl -fsS --max-time 20 https://remote.integrava.com.tr/SHA256.txt | cmp -s - cikti/SHA256.txt; then echo "Site son sürümde."; exit 0; fi
+          done
+          echo "::error::Site yeni sürüme geçmedi. Coolify'da destek-indirme servisine bakın."
+          exit 1
