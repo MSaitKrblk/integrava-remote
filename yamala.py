@@ -14,6 +14,8 @@ GORUNEN = "Integrava Remote"
 FIRMA = "Integrava"
 SUNUCU = "remote.integrava.com.tr"
 HESAP = "https://hesap.integrava.com.tr"
+# Bağlanan kişiden üye girişi istensin mi? Üyelik sitesi yayına girmeden açılmaz.
+UYELIK = False
 ANAHTAR = "l5jC85ur3jLtlwXS+3WqoWxKlVTUYmbTvCrYTGmafpk="
 KAYNAK = "https://remote.integrava.com.tr/kaynak"
 
@@ -44,21 +46,23 @@ degistir(CFG, "pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>
          "pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([\n"
          f'        ("custom-rendezvous-server".to_owned(), "{SUNUCU}".to_owned()),\n'
          f'        ("key".to_owned(), "{ANAHTAR}".to_owned()),\n'
-         f'        ("api-server".to_owned(), "{HESAP}".to_owned()),\n'
-         # Sunucuyu, dolayısıyla üyelik denetimini atlayan doğrudan IP bağlantısı kapalı.
-         '        ("direct-server".to_owned(), "N".to_owned()),\n'
-         "    ]));")
+         # Üyelikte, denetimi atlayan doğrudan IP bağlantısı da kapalı.
+         + (f'        ("api-server".to_owned(), "{HESAP}".to_owned()),\n'
+            '        ("direct-server".to_owned(), "N".to_owned()),\n' if UYELIK else "")
+         + "    ]));")
 
-# Üyelik servisinde adres defteri ve cihaz grubu yok; sekmeleri gösterme.
-# Taraf değiştirme de gizli: üye olmayan destek alanı bağlanan taraf yapardı, sunucu reddederdi.
-for ad, secenek in (("HARD_SETTINGS", "disable-ab"), ("OVERWRITE_LOCAL_SETTINGS", "disable-group-panel"),
-                    ("BUILTIN_SETTINGS", "hide-toolbar-switch-sides")):
-    degistir(CFG, f"pub static ref {ad}: RwLock<HashMap<String, String>> = Default::default();",
-             f"pub static ref {ad}: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([\n"
-             f'        ("{secenek}".to_owned(), "Y".to_owned()),\n'
-             "    ]));")
+# Adres defteri ve cihaz grubu sunucumuzda yok; sekmeleri gösterme.
+# Üyelik yoksa hesap sayfası, varsa taraf değiştirme gizlenir: üye olmayan destek alanı bağlanan taraf yapardı, sunucu reddederdi.
+for ad, secenekler in (("HARD_SETTINGS", ["disable-ab"] if UYELIK else ["disable-ab", "disable-account"]),
+                       ("OVERWRITE_LOCAL_SETTINGS", ["disable-group-panel"]),
+                       ("BUILTIN_SETTINGS", ["hide-toolbar-switch-sides"] if UYELIK else [])):
+    if secenekler:
+        degistir(CFG, f"pub static ref {ad}: RwLock<HashMap<String, String>> = Default::default();",
+                 f"pub static ref {ad}: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([\n"
+                 + "".join(f'        ("{s}".to_owned(), "Y".to_owned()),\n' for s in secenekler)
+                 + "    ]));")
 
-# Destek alanın bilgisayar bilgileri ve bağlantı olayları üyelik servisine gönderilmez.
+# Bilgisayar bilgileri ve bağlantı olayları hiçbir sunucuya gönderilmez.
 degistir("src/hbbs_http/sync.rs",
          "fn heartbeat_url() -> String {\n    let url = ",
          "fn heartbeat_url() -> String {\n    return \"\".to_owned();\n    #[allow(unreachable_code)]\n    let url = ")
@@ -68,9 +72,10 @@ degistir("src/common.rs",
          "    #[allow(unreachable_code)]\n    let url = ")
 
 # Bağlanmadan önce üye girişi. Asıl denetim sunucuda; burası yalnızca giriş penceresini açar.
-GIRIS = "flutter/lib/common/widgets/login.dart"
-TR = "turkce"
-degistir(GIRIS, "Future<bool?>? _activeLoginDialog;", """Future<bool?>? _activeLoginDialog;
+if UYELIK:
+    GIRIS = "flutter/lib/common/widgets/login.dart"
+    TR = "turkce"
+    degistir(GIRIS, "Future<bool?>? _activeLoginDialog;", """Future<bool?>? _activeLoginDialog;
 
 /// Geçerli bir üye girişi varsa veya şimdi yapılırsa true döner.
 Future<bool> uyeGirisiHazir() async {
@@ -113,17 +118,17 @@ Widget _uyelikBaglantilari() {
     ]),
   ]);
 }""".replace("@TR@", TR).replace("@HESAP@", HESAP))
-degistir(GIRIS, "import './dialog.dart';", "import 'package:flutter_hbb/desktop/integrava.dart' show turkce;\nimport '../../utils/http_service.dart' as http;\nimport './dialog.dart';")
-degistir(GIRIS, "title: translate(DialogTextField.kUsernameTitle),", f"title: {TR} ? 'E-posta' : 'Email',")
-degistir(GIRIS, "translate('Username missed')", f"{TR} ? 'E-posta adresinizi yazın' : 'Enter your email'")
-degistir(GIRIS, "              userFocusNode: userFocusNode,\n            ),\n          thirdAuthWidget(),",
-         "              userFocusNode: userFocusNode,\n            ),\n          _uyelikBaglantilari(),\n          thirdAuthWidget(),")
-ORTAK = "flutter/lib/common.dart"
-degistir(ORTAK, "import 'common/widgets/overlay.dart';",
-         "import 'common/widgets/login.dart' show uyeGirisiHazir;\nimport 'common/widgets/overlay.dart';")
-degistir(ORTAK, "    String loginMethod = ''}) async {\n  if (id == '') return;\n",
-         "    String loginMethod = ''}) async {\n  if (id == '') return;\n"
-         "  if (desktopType == DesktopType.main && !await uyeGirisiHazir()) return;\n")
+    degistir(GIRIS, "import './dialog.dart';", "import 'package:flutter_hbb/desktop/integrava.dart' show turkce;\nimport '../../utils/http_service.dart' as http;\nimport './dialog.dart';")
+    degistir(GIRIS, "title: translate(DialogTextField.kUsernameTitle),", f"title: {TR} ? 'E-posta' : 'Email',")
+    degistir(GIRIS, "translate('Username missed')", f"{TR} ? 'E-posta adresinizi yazın' : 'Enter your email'")
+    degistir(GIRIS, "              userFocusNode: userFocusNode,\n            ),\n          thirdAuthWidget(),",
+             "              userFocusNode: userFocusNode,\n            ),\n          _uyelikBaglantilari(),\n          thirdAuthWidget(),")
+    ORTAK = "flutter/lib/common.dart"
+    degistir(ORTAK, "import 'common/widgets/overlay.dart';",
+             "import 'common/widgets/login.dart' show uyeGirisiHazir;\nimport 'common/widgets/overlay.dart';")
+    degistir(ORTAK, "    String loginMethod = ''}) async {\n  if (id == '') return;\n",
+             "    String loginMethod = ''}) async {\n  if (id == '') return;\n"
+             "  if (desktopType == DesktopType.main && !await uyeGirisiHazir()) return;\n")
 
 # Pencere başlığı ve Hakkında sayfası. RustDesk'in telif satırı yerinde kalır.
 degistir("flutter/lib/desktop/widgets/tabbar_widget.dart",
@@ -168,7 +173,7 @@ for kaynak, hedefler in {
 # Görünüm: OmniFlow'un tema sistemi. Künye (integrava.com.tr ve RustDesk) kenar çubuğunun altında.
 sys.path.insert(0, str(marka / "arayuz"))
 from arayuz import uygula  # noqa: E402
-uygula(kok, degistir)
+uygula(kok, degistir, UYELIK)
 degistir("flutter/lib/common.dart", "  ).marginOnly(top: 6);\n}\n\nconst _kDefaultLogoAsset", "  );\n}\n\nconst _kDefaultLogoAsset")
 degistir("flutter/lib/common.dart", "?.copyWith(fontSize: 9, decoration", "?.copyWith(fontSize: 11, decoration")
 degistir("src/lang/tr.rs", '"RustDesk tarafından desteklenmektedir"', '"RustDesk ile geliştirildi"')

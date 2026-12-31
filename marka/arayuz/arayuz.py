@@ -13,7 +13,7 @@ CERCEVE = "flutter/lib/desktop/pages/desktop_tab_page.dart"
 IMPORT = "import 'package:flutter_hbb/desktop/integrava.dart';\n"
 
 
-def uygula(kok, degistir):
+def uygula(kok, degistir, uyelik):
     def aralik(dosya, bas, son, yeni):
         """bas'tan son'a kadar (son hariç) olan parçayı değiştirir."""
         yol = kok / dosya
@@ -166,12 +166,13 @@ def uygula(kok, degistir):
              "            Text(yazi('Karşı tarafın ID\\'si', 'Remote ID'),\n                style: TextStyle(\n                    fontSize: 13,\n"
              "                    fontWeight: FontWeight.w600,\n                    color: ikincil(context))),\n            const SizedBox(height: 6),\n")
     degistir(BAG, "    return Container(\n        constraints: const BoxConstraints(maxWidth: 600), child: w);\n", "")
-    degistir(BAG, "                      },\n                    ),\n                  ),\n                ),\n              ]),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}",
-             "                      },\n                    ),\n                  ),\n                ),\n              ]),\n            ),\n"
-             "            const SizedBox(height: 16),\n            Text(\n              yazi('Bağlanmak için üye girişi gerekir. Destek almak için üye olmanız gerekmez.',\n"
-             "                  'Connecting requires an account. Getting help does not.'),\n"
-             "              style: TextStyle(\n                  fontSize: 12, height: 1.4, color: soluk(context)),\n            ),\n"
-             "          ],\n        ),\n      ),\n    );\n  }\n}")
+    if uyelik:
+        degistir(BAG, "                      },\n                    ),\n                  ),\n                ),\n              ]),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}",
+                 "                      },\n                    ),\n                  ),\n                ),\n              ]),\n            ),\n"
+                 "            const SizedBox(height: 16),\n            Text(\n              yazi('Bağlanmak için üye girişi gerekir. Destek almak için üye olmanız gerekmez.',\n"
+                 "                  'Connecting requires an account. Getting help does not.'),\n"
+                 "              style: TextStyle(\n                  fontSize: 12, height: 1.4, color: soluk(context)),\n            ),\n"
+                 "          ],\n        ),\n      ),\n    );\n  }\n}")
     degistir(BAG, "                            fontFamily: 'WorkSans',\n                            fontSize: 22,\n                            height: 1.4,",
              "                            fontSize: 20,\n                            height: 1.3,")
     degistir(BAG, "                              hintText: _idInputFocused.value\n                                  ? null\n                                  : translate('Enter Remote ID'),\n"

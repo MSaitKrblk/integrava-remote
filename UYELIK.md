@@ -3,7 +3,7 @@
 Bağlanan kişi (destek veren) üye girişi yapmadan sunucu bağlantı kurmaz. Destek alandan üyelik istenmez.
 
 - `sunucu/`: resmi rustdesk-server'a eklenen denetim. `UYELIK_ZORUNLU=Y`, `UYELIK_ADRES`, `UYELIK_SIR` ile açılır; `Y` değilse sunucu eskisi gibi çalışır.
-- `yamala.py`: uygulamada giriş penceresi, üyelik sunucusunun adresi, doğrudan IP bağlantısının kapatılması.
+- `yamala.py`: `UYELIK = True` ile derlenen uygulamada giriş penceresi, üyelik sunucusunun adresi, doğrudan IP bağlantısının kapatılması.
 
 ## Yayına alma sırası
 
