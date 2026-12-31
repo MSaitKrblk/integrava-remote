@@ -15,6 +15,8 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
+  # Denenen derleme: bu denemeyi başlatan, elle çalıştırmada ana dalın sonuncusu.
+  DERLEME: ${{ github.event.workflow_run.id }}
 
 defaults:
   run:
@@ -39,7 +41,7 @@ jobs:
           $r.Save("$PWD\s\$ad.png")
           Write-Host "$ad $($b.Width)x$($b.Height)"
           '@ | Set-Content cek.ps1
-          $run = gh run list -w derle.yml -s success -L 1 --json databaseId --jq '.[0].databaseId'
+          $run = $env:DERLEME; if (-not $run) { $run = gh run list -w derle.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId' }
           gh run download $run -n IntegravaRemote
           Get-FileHash IntegravaRemote.exe | Format-List
           foreach ($p in 21115, 21116, 21117) { "$p tcp: " + (Test-NetConnection remote.integrava.com.tr -Port $p -WarningAction SilentlyContinue).TcpTestSucceeded }
@@ -51,12 +53,21 @@ jobs:
           Start-Sleep 12; ./cek.ps1 1-acilis
           Start-Sleep 25; ./cek.ps1 2-hazir
           Get-Process | Where-Object Name -match 'Integrava|rustdesk' | Format-Table Name, Id, MainWindowTitle, Path
+          if (-not (Get-Process | Where-Object { $_.Name -match 'Integrava|rustdesk' -and $_.MainWindowHandle -ne 0 })) { throw 'Uygulama penceresi açılmadı' }
+          # Arayüzün bir parçası hata verirse Flutter yerine gri kutu çizer.
+          Add-Type -AssemblyName System.Drawing
+          $r = New-Object System.Drawing.Bitmap "$PWD\s\2-hazir.png"; $gri = 0
+          for ($x = 0; $x -lt $r.Width; $x += 2) { for ($y = 0; $y -lt $r.Height; $y += 2) { $c = $r.GetPixel($x, $y)
+            if ($c.R -ge 176 -and $c.R -le 198 -and [Math]::Abs($c.R - $c.G) -lt 4 -and [Math]::Abs($c.G - $c.B) -lt 4) { $gri++ } } }
+          $r.Dispose(); "gri nokta: $gri"
+          if ($gri -gt 2500) { throw "Arayüzde hata kutusu var ($gri)" }
           Get-Process | Where-Object Name -match 'Integrava' | Stop-Process -Force
       - name: Kur
         run: |
           Start-Process .\IntegravaRemote.exe -ArgumentList '--silent-install'
           Start-Sleep 50
           Get-Service | Where-Object Name -match 'Integrava|RustDesk' | Format-Table Name, Status, StartType
+          if (-not (Get-Service | Where-Object { $_.Name -match 'Integrava' -and $_.Status -eq 'Running' })) { throw 'Kurulum sonrası servis çalışmıyor' }
           Get-ChildItem "C:\Program Files\IntegravaRemote" -Filter *.exe | Format-Table Name, Length
           Get-ChildItem "C:\Users\Public\Desktop", "$env:USERPROFILE\Desktop" | Format-Table Name
           ./cek.ps1 3-kurulu
@@ -95,7 +106,7 @@ jobs:
       - name: Uzak makineyi bekle
         run: |
           mkdir s | Out-Null
-          $run = gh run list -w derle.yml -s success -L 1 --json databaseId --jq '.[0].databaseId'
+          $run = $env:DERLEME; if (-not $run) { $run = gh run list -w derle.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId' }
           gh run download $run -n IntegravaRemote
           foreach ($i in 1..60) {
             gh run download $env:GITHUB_RUN_ID -n bulusma 2>$null
@@ -118,6 +129,7 @@ jobs:
           $k = Get-Content id.txt
           Start-Process .\IntegravaRemote.exe -ArgumentList '--connect', $k[0], '--password', $k[1]
           foreach ($i in 1..5) { Start-Sleep 20; ./cek.ps1 "5-destek-$i" }
+          if (-not (Get-ChildItem "$env:APPDATA\IntegravaRemote\log" -Recurse -File | Select-String 'Received first video frame' -Quiet)) { throw 'Karşı ekran gelmedi' }
       - name: Loglar
         if: always()
         run: |
@@ -126,3 +138,15 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with: { name: destek, path: "s", retention-days: 3 }
+
+  # Yayın adımı hangi derlemenin denendiğini buradan öğrenir.
+  sinanan:
+    needs: [uzak, destek]
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          [ -n "$DERLEME" ] || DERLEME=$(gh run list -w derle.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          echo "$DERLEME" > derleme.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with: { name: sinanan, path: derleme.txt, retention-days: 3 }

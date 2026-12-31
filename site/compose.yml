@@ -1,3 +1,7 @@
+# Coolify'daki "destek-indirme" servisi. Bir kez kurulur, sonra kendini günceller:
+# 5 dakikada bir GitHub'daki son sürümün özetine bakar, değiştiyse dosyaları
+# indirir, özetleri tutarsa yerlerine koyar. Tutmazsa eskisi yayında kalır.
+# Betikte dolar işareti yok, çünkü Coolify onu değişken sanıyor.
 services:
   indirme:
     image: nginx:alpine
@@ -6,263 +10,24 @@ services:
       - sh
       - -c
       - |
-        set -e
         cd /data
-        echo "4ca5e32cd618cae00f435049dd015b84f215ed5e176d54d7da4219799acc43fd  IntegravaRemote.exe" > /tmp/sum
-        echo "c52ec1c457aeb838be32562c32f8edf2f1fac0f515e8261a1320fa2390822e5e  kaynak.tar.gz" >> /tmp/sum
-        if ! sha256sum -c /tmp/sum; then
-          curl -fsSL --retry 5 -o yeni.exe https://github.com/MSaitKrblk/integrava-remote/releases/download/v1.5.5-1/IntegravaRemote.exe
-          curl -fsSL --retry 5 -o yeni.tar.gz https://github.com/MSaitKrblk/integrava-remote/releases/download/v1.5.5-1/IntegravaRemote-1.5.5-kaynak.tar.gz
-          mv yeni.exe IntegravaRemote.exe
-          mv yeni.tar.gz kaynak.tar.gz
-          sha256sum -c /tmp/sum
-        fi
-        exec nginx -g "daemon off;"
+        guncelle() {
+          curl -fsSL --retry 3 --max-time 60 -o SHA256.yeni https://github.com/MSaitKrblk/integrava-remote/releases/latest/download/SHA256.txt || return 1
+          cmp -s SHA256.yeni SHA256.txt && return 0
+          rm -rf yeni && mkdir yeni && cd yeni || return 1
+          { grep -q '  IntegravaRemote.exe' ../SHA256.yeni && grep -q '  IntegravaRemote-kaynak.tar.gz' ../SHA256.yeni && grep -q '  index.html' ../SHA256.yeni &&
+            curl -fsSL --retry 3 --max-time 600 -O https://github.com/MSaitKrblk/integrava-remote/releases/latest/download/IntegravaRemote.exe &&
+            curl -fsSL --retry 3 --max-time 600 -O https://github.com/MSaitKrblk/integrava-remote/releases/latest/download/IntegravaRemote-kaynak.tar.gz &&
+            curl -fsSL --retry 3 --max-time 60 -O https://github.com/MSaitKrblk/integrava-remote/releases/latest/download/index.html &&
+            sha256sum -c ../SHA256.yeni &&
+            mv IntegravaRemote.exe ../IntegravaRemote.exe && mv IntegravaRemote-kaynak.tar.gz ../kaynak.tar.gz && mv index.html ../index.html; } || { cd /data; echo 'Güncelleme alınamadı, eski sürüm yayında.'; return 1; }
+          cd /data && mv SHA256.yeni SHA256.txt && rmdir yeni && echo 'Yeni sürüm yayında.'
+        }
+        guncelle
+        while sleep 300; do guncelle; done &
+        exec nginx -g 'daemon off;'
     volumes:
       - indirme-data:/data
-      - type: bind
-        source: ./index.html
-        target: /usr/share/nginx/html/index.html
-        content: |
-          <!doctype html>
-          <html lang="tr">
-          <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <meta name="robots" content="noindex">
-          <title>Integrava Remote: karşıdaki ekranı yanınızdaymış gibi kullanın</title>
-          <meta name="description" content="Integrava Remote ile başka bir Windows bilgisayarın ekranını görün ve kontrol edin.">
-          <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2308080a'/%3E%3Cg transform='translate(9 9) scale(.82)' fill='none' stroke-width='12'%3E%3Ccircle cx='50' cy='50' r='35' stroke='%23fff'/%3E%3Cpath d='M50 15a35 35 0 0 1 35 35' stroke='%2300d2c4' stroke-width='14' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='50' r='12' fill='%2300d2c4' stroke='none'/%3E%3C/g%3E%3C/svg%3E">
-          <link rel="preconnect" href="https://fonts.googleapis.com">
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;600;700;800&display=swap">
-          <style>
-          /* Renkler Integrava logosundan: siyah, beyaz, turkuaz. */
-          :root{
-          --ink:#08080a;--ink-2:#16171b;--ink-line:#2c2e34;--on-ink:#fff;--on-ink-2:#b3b7bd;
-          --teal:#00d2c4;--teal-ink:#006e67;
-          --paper:#fff;--mist:#eef4f4;--text:#08080a;--text-2:#4a4f57;--line:#d5dddd;
-          --warn:#fff1cc;--warn-ink:#4a3606;
-          --head:"Outfit","Segoe UI",system-ui,sans-serif;--body:"Inter","Segoe UI",system-ui,sans-serif;
-          --wrap:1120px;--gutter:clamp(18px,4vw,40px)}
-          *{box-sizing:border-box}
-          html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-          body{margin:0;font:400 17px/1.6 var(--body);color:var(--text);background:var(--paper)}
-          h1,h2,h3,p,ol,dl,dd,figure{margin:0;padding:0}
-          h1,h2,h3{font-family:var(--head);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
-          svg{display:block}
-          a{color:var(--teal-ink);text-underline-offset:3px}
-          :focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:4px}
-          .wrap{max-width:var(--wrap);margin:0 auto;padding-left:var(--gutter);padding-right:var(--gutter)}
-          .skip{position:absolute;left:-999px;top:8px;background:#fff;color:var(--ink);padding:10px 14px;z-index:5}
-          .skip:focus{left:8px}
-
-          .top{background:var(--ink);color:var(--on-ink);overflow:hidden}
-          .bar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:20px;padding-bottom:20px}
-          .brand{display:flex;align-items:center;gap:10px;font:800 23px/1 var(--head);letter-spacing:-.02em;color:#fff;text-decoration:none;min-height:44px}
-          .brand svg{width:34px;height:34px}
-          .brand b{font-weight:800;color:var(--teal);margin-left:-.04em}
-          .brand span span{font-weight:400;margin-left:.28em}
-          .bar a.up{color:var(--on-ink-2);font-size:15px;text-decoration:none;padding:10px 0}
-          .bar a.up:hover{color:#fff;text-decoration:underline}
-
-          .hero{padding-top:clamp(28px,5vw,60px)}
-          .hero h1{font-size:clamp(2.3rem,5.6vw,4.15rem);font-weight:800;max-width:15ch;letter-spacing:-.035em;line-height:1.02}
-          .hero .lede{margin-top:20px;max-width:46ch;color:var(--on-ink-2);font-size:1.12rem}
-          .act{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:30px}
-          .btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:14px 24px;border-radius:10px;background:var(--teal);color:var(--ink);font:700 17px/1.2 var(--head);text-decoration:none;transition:background-color .15s}
-          .btn:hover{background:#4be6db}
-          .btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-          .act p{color:var(--on-ink-2);font-size:15px;max-width:38ch;line-height:1.45}
-          .act p a{color:#fff}
-
-          /* Ürünün kendisi: iki ekran, tek imleç */
-          .demo{--x:72;--y:78;margin-top:clamp(40px,6vw,68px);padding-bottom:clamp(44px,6vw,76px)}
-          .pair{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);align-items:end}
-          .side{min-width:0}
-          .who{display:block;font:600 16px/1.3 var(--head);margin-bottom:12px}
-          .link{position:relative;height:100%;display:grid;place-items:center;padding-top:32px;min-height:100px}
-          .link::before{content:"";position:absolute;left:0;right:0;top:calc(50% + 15px);height:2px;background:var(--teal)}
-          .link svg{position:relative;width:52px;height:52px;background:var(--ink);border-radius:50%}
-          .screen{position:relative;border:1px solid var(--ink-line);border-radius:10px;overflow:hidden;background:var(--ink-2)}
-          .near{touch-action:pan-y;cursor:none}
-          .chrome{height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:13px;color:var(--on-ink-2);background:#1f2126}
-          .chrome svg{width:16px;height:16px}
-          .desk{position:relative;aspect-ratio:16/10;background:linear-gradient(155deg,#0c4f52,#0a2730 62%);container-type:inline-size}
-          .task{position:absolute;left:0;right:0;bottom:0;height:8cqw;background:#101318;display:flex;align-items:center;gap:2cqw;padding:0 3cqw}
-          .task i{width:3.6cqw;height:3.6cqw;border-radius:.8cqw;background:#3b414b}
-          .task i:first-child{background:var(--teal)}
-          .dlg{position:absolute;left:17%;top:17%;width:66%;background:#fff;color:var(--ink);border-radius:1.8cqw;padding:4.6cqw}
-          .dlg strong{display:block;font:700 5cqw/1.2 var(--head);letter-spacing:-.01em}
-          .dlg p{font-size:3.5cqw;line-height:1.45;color:var(--text-2);margin-top:1.4cqw;min-height:10.4cqw}
-          .dlg button,.dlg .fake{display:block;width:max-content;margin:3cqw 0 0 auto;border:0;border-radius:1.4cqw;padding:2.3cqw 4cqw;font:600 3.6cqw/1.2 var(--body);background:var(--ink);color:#fff;cursor:none}
-          .on .dlg button,.on .dlg .fake{background:var(--mist);color:var(--text)}
-          .cur{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:5.4cqw;height:auto;pointer-events:none;transition:left .9s cubic-bezier(.5,0,.2,1),top .9s cubic-bezier(.5,0,.2,1)}
-          .live .cur{transition:none}
-          .live .far .cur{transition:left .09s linear,top .09s linear}
-          .demo figcaption{margin-top:18px;color:var(--on-ink-2);font-size:15px}
-
-          .sec{padding:clamp(56px,8vw,92px) 0}
-          .sec h2{font-size:clamp(1.75rem,3.4vw,2.5rem);font-weight:700}
-          .together{list-style:none;margin-top:clamp(28px,4vw,44px)}
-          .together li{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);padding:26px 0;border-top:1px solid var(--line)}
-          .together li:first-child{border-top:0;padding-top:0}
-          .together .n{font:700 1.5rem/1.3 var(--head);color:var(--teal-ink);text-align:center}
-          .together .both{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
-          .roles{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);margin-top:clamp(28px,4vw,44px);padding-bottom:14px;border-bottom:2px solid var(--ink)}
-          .roles span{font:600 1.1rem/1.3 var(--head)}
-          .roles span+span{grid-column:3}
-          .roles+.together{margin-top:26px}
-          .role{display:none}
-
-          .guard{background:var(--warn);color:var(--warn-ink)}
-          .guard .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px clamp(28px,5vw,64px);align-items:start}
-          .guard a{color:inherit;font-weight:600}
-          .guard p+p{margin-top:12px}
-
-          .get{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:36px clamp(28px,5vw,64px);align-items:start}
-          .get .btn{margin-top:26px;background:var(--ink);color:#fff}
-          .get .btn:hover{background:#2a2c32}
-          .get p{margin-top:16px;color:var(--text-2)}
-          .facts>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 20px;padding:15px 0;border-top:1px solid var(--line)}
-          .facts>div:first-child{border-top:2px solid var(--ink)}
-          .facts dt{font-weight:600}
-          .facts dd{color:var(--text-2);overflow-wrap:anywhere}
-          .facts code{font:500 14px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--text)}
-
-          footer{background:var(--ink);color:var(--on-ink-2);font-size:15px}
-          footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 40px;padding-top:34px;padding-bottom:34px}
-          footer p{max-width:58ch}
-          footer a{color:#fff}
-          footer nav{display:flex;flex-wrap:wrap;gap:4px 24px}
-          footer nav a{padding:10px 0}
-
-          @media(max-width:460px){.bar a.up{display:none}}
-          @media(max-width:760px){
-          body{font-size:16px}
-          .pair{grid-template-columns:minmax(0,1fr)}
-          .link{height:76px;min-height:0;padding:0}
-          .link::before{left:50%;right:auto;top:0;width:2px;height:100%;margin-left:-1px}
-          .roles{display:none}
-          .roles+.together{margin-top:28px}
-          .together li,.together .both{grid-template-columns:40px minmax(0,1fr);gap:0}
-          .together .both{grid-column:auto}
-          .together li{gap:10px 0}
-          .together .n{grid-column:1;grid-row:1/span 2;text-align:left}
-          .together li>div,.together .both>p{grid-column:2}
-          .role{display:block;font:600 1rem/1.4 var(--head)}
-          .guard .wrap,.get{grid-template-columns:minmax(0,1fr)}
-          .facts>div{grid-template-columns:minmax(0,1fr)}
-          }
-          @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cur,.live .far .cur,.btn{transition:none}}
-          </style>
-          </head>
-          <body>
-          <a class="skip" href="#icerik">İçeriğe geç</a>
-          <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-          <symbol id="ring" viewBox="0 0 100 100"><g fill="none"><circle cx="50" cy="50" r="35" stroke="#fff" stroke-width="12"/><path d="M50 15a35 35 0 0 1 35 35" stroke="#00d2c4" stroke-width="14" stroke-linecap="round"/></g><circle cx="50" cy="50" r="12" fill="#00d2c4"/></symbol>
-          <symbol id="cur" viewBox="0 0 20 28"><path d="M2 2v20l5-4.6 3.4 7.6 3.6-1.6-3.4-7.4H17z" fill="#fff" stroke="#08080a" stroke-width="1.6" stroke-linejoin="round"/></symbol>
-          </svg>
-          <div class="top">
-          <header class="bar wrap">
-          <a class="brand" href="/" aria-label="Integrava Remote ana sayfa"><svg aria-hidden="true"><use href="#ring"/></svg><span>Integra<b>va</b><span>Remote</span></span></a>
-          <a class="up" href="https://www.integrava.com.tr/">integrava.com.tr</a>
-          </header>
-          <section class="hero wrap" aria-labelledby="baslik">
-          <h1 id="baslik">Karşıdaki ekranı yanınızdaymış gibi kullanın.</h1>
-          <p class="lede">Başka bir bilgisayarın ekranını görün, faresini ve klavyesini kullanın. Ayar yapmanız gerekmez, kurmadan da çalışır.</p>
-          <div class="act">
-          <a class="btn" href="/indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows için indir</a>
-          <p>Test sürümü, henüz imzalanmadı. Windows uyarı gösterir, <a href="#indirme">önce okuyun</a>.</p>
-          </div>
-          <figure class="demo" id="demo">
-          <div class="pair">
-          <div class="side">
-          <span class="who">Yardım isteyenin ekranı</span>
-          <div class="screen far" aria-hidden="true">
-          <div class="desk"><div class="dlg"><strong data-t>Yazıcı duraklatıldı</strong><p data-p>Bekleyen 3 belge var.</p><span class="fake" data-b>Yazdırmayı sürdür</span></div><div class="task"><i></i><i></i><i></i></div><svg class="cur" viewBox="0 0 20 28"><use href="#cur"/></svg></div>
-          </div>
-          </div>
-          <div class="link" aria-hidden="true"><svg><use href="#ring"/></svg></div>
-          <div class="side">
-          <span class="who">Yardım edenin ekranı</span>
-          <div class="screen near">
-          <div class="chrome" aria-hidden="true"><svg><use href="#ring"/></svg>412 907 356</div>
-          <div class="desk"><div class="dlg"><strong data-t aria-live="polite">Yazıcı duraklatıldı</strong><p data-p>Bekleyen 3 belge var.</p><button type="button" data-b>Yazdırmayı sürdür</button></div><div class="task" aria-hidden="true"><i></i><i></i><i></i></div><svg class="cur" viewBox="0 0 20 28" aria-hidden="true"><use href="#cur"/></svg></div>
-          </div>
-          </div>
-          </div>
-          <figcaption>Deneyin: yardım edenin ekranında imleci gezdirip düğmeye basın, karşı ekran da aynısını yapar.</figcaption>
-          </figure>
-          </section>
-          </div>
-          <main id="icerik">
-          <section class="sec" aria-labelledby="nasil">
-          <div class="wrap">
-          <h2 id="nasil">Üç adımda bağlanın</h2>
-          <div class="roles" aria-hidden="true"><span>Ekranını açan</span><span>Bağlanan</span></div>
-          <ol class="together">
-          <li><div><span class="role">Ekranını açan</span>Programı indirip açar.</div><span class="n" aria-hidden="true">1</span><div><span class="role">Bağlanan</span>Programı indirip açar.</div></li>
-          <li><div><span class="role">Ekranını açan</span>Solda yazan ID'yi ve tek kullanımlık şifreyi güvendiği kişiye söyler.</div><span class="n" aria-hidden="true">2</span><div><span class="role">Bağlanan</span>ID'yi yazıp Bağlan'a basar, ardından şifreyi girer.</div></li>
-          <li><div><span class="role">Ekranını açan</span>Yapılanları ekranından izler. Programı kapatınca bağlantı kesilir.</div><span class="n" aria-hidden="true">3</span><div><span class="role">Bağlanan</span>Karşıdaki bilgisayarı kendi ekranından kullanır.</div></li>
-          </ol>
-          </div>
-          </section>
-          <section class="sec guard" aria-labelledby="guvenlik">
-          <div class="wrap">
-          <h2 id="guvenlik">Şifrenizi alan, bilgisayarınızı kullanır</h2>
-          <div>
-          <p>Sizi arayan tanımadığınız kişilere, banka veya polis olduğunu söyleseler bile, ID ve şifrenizi vermeyin. Şüphelendiğiniz an programı kapatın.</p>
-          <p>Bu programla dolandırılmaya çalışıldıysanız karşı tarafın ID'sini <a href="mailto:info@integrava.com.tr">info@integrava.com.tr</a> adresine yazın.</p>
-          </div>
-          </div>
-          </section>
-          <section class="sec" id="indirme" aria-labelledby="indir-b">
-          <div class="wrap get">
-          <div>
-          <h2 id="indir-b">İndirmeden önce bilin</h2>
-          <p>Bu test sürümü henüz dijital olarak imzalanmadı. Windows açarken "bilinmeyen yayıncı" uyarısı gösterir. Teste davet edildiyseniz ve dosyayı bu sayfadan indirdiyseniz devam edin, emin değilseniz açmayın.</p>
-          <a class="btn" href="/indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows için indir</a>
-          </div>
-          <dl class="facts">
-          <div><dt>Dosya</dt><dd>IntegravaRemote.exe, 26 MB</dd></div>
-          <div><dt>Sürüm</dt><dd>1.5.5-1 test</dd></div>
-          <div><dt>Sistem</dt><dd>Windows 10 veya 11, 64 bit</dd></div>
-          <div><dt>Doğrulama</dt><dd>PowerShell'de <code>Get-FileHash IntegravaRemote.exe</code> yazın. Sonuç şu olmalı: <code>4ca5e32cd618cae00f435049dd015b84f215ed5e176d54d7da4219799acc43fd</code></dd></div>
-          <div><dt>Gizlilik</dt><dd>İki bilgisayarı buluşturmak için ID'niz ve IP adresiniz sunucumuzda işlenir. Doğrudan bağlantı kurulamazsa trafik sunucumuzdan şifreli geçer.</dd></div>
-          <div><dt>Kaldırma</dt><dd>Kurmadan kullandıysanız dosyayı silin. Kurduysanız Windows Ayarları, Uygulamalar bölümünden IntegravaRemote'u kaldırın.</dd></div>
-          </dl>
-          </div>
-          </section>
-          </main>
-          <footer>
-          <div class="wrap">
-          <p>Integrava Remote, açık kaynaklı <a href="https://github.com/rustdesk/rustdesk">RustDesk</a> 1.5.5 tabanlıdır ve AGPL-3.0 lisanslıdır. RustDesk ile bağlantılı değildir.</p>
-          <nav aria-label="Alt menü"><a href="/kaynak">Kaynak kodunu indir</a><a href="mailto:info@integrava.com.tr">info@integrava.com.tr</a></nav>
-          </div>
-          </footer>
-          <script>
-          (function(){
-          var d=document.getElementById('demo'),near=d.querySelector('.near'),desk=near.querySelector('.desk'),btn=near.querySelector('button'),on=false,touched=false;
-          function all(s,t){d.querySelectorAll(s).forEach(function(e){e.textContent=t})}
-          function set(v){on=v;d.classList.toggle('on',v);
-          all('[data-t]',v?'Yazıcı çalışıyor':'Yazıcı duraklatıldı');
-          all('[data-p]',v?'3 belge yazdırılıyor.':'Bekleyen 3 belge var.');
-          all('[data-b]',v?'Duraklat':'Yazdırmayı sürdür')}
-          function at(x,y){d.style.setProperty('--x',x);d.style.setProperty('--y',y)}
-          function move(e){touched=true;d.classList.add('live');var r=desk.getBoundingClientRect();
-          at(Math.max(0,Math.min(96,(e.clientX-r.left)/r.width*100)),Math.max(0,Math.min(94,(e.clientY-r.top)/r.height*100)))}
-          near.addEventListener('pointermove',move);near.addEventListener('pointerdown',move);
-          btn.addEventListener('click',function(){touched=true;set(!on)});
-          function intro(){var r=desk.getBoundingClientRect(),b=btn.getBoundingClientRect();
-          if(touched)return;at((b.left+b.width*.6-r.left)/r.width*100,(b.top+b.height*.5-r.top)/r.height*100);
-          setTimeout(function(){if(!touched)set(true)},1050)}
-          if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&'IntersectionObserver' in window){
-          new IntersectionObserver(function(es,o){if(es[0].isIntersecting){o.disconnect();setTimeout(intro,700)}},{threshold:.6}).observe(near)}
-          })();
-          </script>
-          </body>
-          </html>
       - type: bind
         source: ./default.conf
         target: /etc/nginx/conf.d/default.conf
@@ -280,6 +45,9 @@ services:
             root /usr/share/nginx/html;
             add_header X-Content-Type-Options nosniff always;
             location = / {
+              root /data;
+              add_header X-Content-Type-Options nosniff always;
+              add_header Cache-Control "no-cache";
               try_files /index.html =404;
             }
             location = /indir {

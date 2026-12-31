@@ -1,34 +1,71 @@
-name: Sürüm yayını
+name: Yayın
 
-# SURUM dosyası değişince son başarılı derlemeyi o sürümle yayınlar.
+# Ana daldaki derleme Windows denemesinden geçince kendiliğinden yayınlanır.
+# İndirme sayfası (remote.integrava.com.tr) birkaç dakika içinde son sürüme geçer.
+# site/ değişince yalnızca sayfa yenilenir. Elle çalıştırmak da sayfayı yeniler.
 on:
+  workflow_run:
+    workflows: ["Windows denemesi"]
+    types: [completed]
   push:
     branches: [main]
-    paths: ["SURUM"]
+    paths: ["site/**"]
+  workflow_dispatch:
 
 permissions:
   contents: write
   actions: read
 
+concurrency:
+  group: yayin
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
   yayin:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
-      - name: Derlemeyi al ve yayınla
+      - name: Denenen derlemeyi al
+        id: al
+        if: github.event_name == 'workflow_run'
+        env:
+          DENEME: ${{ github.event.workflow_run.id }}
         run: |
-          read -r id sha < <(gh run list -w derle.yml -b main -s success -L 1 --json databaseId,headSha --jq '.[0]|"\(.databaseId) \(.headSha)"')
-          # Derlemeden sonra kaynak değiştiyse yayınlama.
-          git diff --exit-code --stat "$sha" HEAD -- marka yamala.py .github/workflows/derle.yml
+          gh run download "$DENEME" -n sinanan -D sinanan
+          id=$(grep -xE '[0-9]+' sinanan/derleme.txt)
+          read -r dal yol sonuc sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.head_branch) \(.path|split("@")[0]) \(.conclusion) \(.head_sha)"')
+          if [ "$dal $yol $sonuc" != "main .github/workflows/derle.yml success" ]; then echo "Ana dal derlemesi değil: $dal"; exit 0; fi
+          if ! git diff --quiet "$sha" HEAD -- marka yamala.py .github/workflows/derle.yml; then echo "Daha yeni bir değişiklik var, onun derlemesi yayınlanacak."; exit 0; fi
           gh run download "$id" -n IntegravaRemote -D cikti
-          cd cikti
-          sed -i '/SHA256.txt/d' SHA256.txt
-          sha256sum -c SHA256.txt
-          surum=$(cat ../SURUM)
-          gh release create "v$surum" --target "$GITHUB_SHA" --prerelease --title "Integrava Remote $surum (test)" \
-            --notes "İmzasız test sürümü. RustDesk 1.5.5 tabanlıdır. Bu sürümün tam kaynak kodu ekteki tar.gz dosyasındadır." ./*
+          (cd cikti && sed -i '/SHA256.txt/d' SHA256.txt && sha256sum -c SHA256.txt)
+          eski=$(gh release download -p SHA256.txt -O - 2>/dev/null | awk '/IntegravaRemote.exe$/{print $1}' || true)
+          if [ "$eski" = "$(sha256sum cikti/IntegravaRemote.exe | cut -d' ' -f1)" ]; then echo "Bu derleme zaten yayında."; exit 0; fi
+          taban=$(cat SURUM)
+          son=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' | sed -n "s/^v$taban-\([0-9]\+\)$/\1/p" | sort -n | tail -1)
+          echo "surum=$taban-$((${son:-0} + 1))" >> "$GITHUB_OUTPUT"
+      - name: Yeni sürümü yayınla
+        if: steps.al.outputs.surum != ''
+        env:
+          YENI: ${{ steps.al.outputs.surum }}
+        run: |
+          python3 site/uret.py "$YENI" cikti
+          gh release create "v$YENI" --target "$(git rev-parse HEAD)" --latest --title "Integrava Remote $YENI (test)" \
+            --notes "İmzasız test sürümü. RustDesk $(cat SURUM) tabanlıdır. Bu sürümün tam kaynak kodu ekteki tar.gz dosyasındadır." cikti/*
+      - name: Yalnızca sayfayı yenile
+        if: github.event_name != 'workflow_run'
+        run: |
+          etiket=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name')
+          gh release download "$etiket" -D cikti -p IntegravaRemote.exe -p '*-kaynak.tar.gz' -p SHA256.txt
+          (cd cikti && grep -v index.html SHA256.txt | sha256sum -c -)
+          python3 site/uret.py "${etiket#v}" cikti
+          # Özet en son: sunucu yeni özeti görünce indirir ve hepsini ona göre denetler.
+          gh release upload "$etiket" cikti/index.html cikti/IntegravaRemote-kaynak.tar.gz --clobber
+          gh release upload "$etiket" cikti/SHA256.txt --clobber
+          gh release edit "$etiket" --prerelease=false --latest
