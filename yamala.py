@@ -15,7 +15,7 @@ FIRMA = "Integrava"
 SUNUCU = "remote.integrava.com.tr"
 HESAP = "https://hesap.integrava.com.tr"
 # Bağlanan kişiden üye girişi istensin mi? Üyelik sitesi yayına girmeden açılmaz.
-UYELIK = False
+UYELIK = True
 ANAHTAR = "l5jC85ur3jLtlwXS+3WqoWxKlVTUYmbTvCrYTGmafpk="
 KAYNAK = "https://remote.integrava.com.tr/kaynak"
 
