@@ -178,7 +178,7 @@ class KenarCubugu extends StatelessWidget {
                 style: const TextStyle(fontSize: 12, color: Renk.inkText),
               ),
             ).marginOnly(left: 20),
-            const _Kunye().marginOnly(left: 20, right: 16, top: 6, bottom: 18),
+            const _Kunye().marginOnly(left: 20, right: 16, top: 4, bottom: 18),
           ],
         ),
       ),
@@ -186,46 +186,31 @@ class KenarCubugu extends StatelessWidget {
   }
 }
 
-/// Tek cümle, iki bağlantı. RustDesk'in adı kalmalı: uygulama onun üzerine kurulu.
+/// OmniFlow'daki "Powered by Integrava" satırı, her dilde İngilizce.
+/// RustDesk'in adı kalmalı: uygulama onun üzerine kurulu.
 class _Kunye extends StatelessWidget {
   const _Kunye({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    const stil = TextStyle(fontSize: 12, height: 1.5, color: Renk.inkText);
     baglanti(String ad, String adres) => WidgetSpan(
           alignment: PlaceholderAlignment.baseline,
           baseline: TextBaseline.alphabetic,
           child: InkWell(
             onTap: () => launchUrl(Uri.parse(adres)),
-            child: Text(ad,
-                style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: Colors.white,
-                    decoration: TextDecoration.underline,
-                    decorationColor: Renk.inkText)),
+            child: Text(ad, style: stil),
           ),
         );
-    final site = baglanti('integrava.com.tr', 'https://integrava.com.tr');
-    final taban = baglanti('RustDesk', 'https://rustdesk.com');
     return Text.rich(
       TextSpan(
-        children: turkce
-            ? [
-                site,
-                const TextSpan(text: ' tarafından '),
-                taban,
-                const TextSpan(text: ' ile geliştirildi.'),
-              ]
-            : [
-                const TextSpan(text: 'Made by '),
-                site,
-                const TextSpan(text: ', powered by '),
-                taban,
-                const TextSpan(text: '.'),
-              ],
+        children: [
+          baglanti('Powered by Integrava', 'https://integrava.com.tr'),
+          const TextSpan(text: '\nBuilt on '),
+          baglanti('RustDesk', 'https://rustdesk.com'),
+        ],
       ),
-      style: const TextStyle(fontSize: 12, height: 1.5, color: Renk.inkText),
+      style: stil,
     );
   }
 }
